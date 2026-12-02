@@ -1,0 +1,1323 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>3D расстановка GLB + свет</title>
+
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #0b0f14;
+    color: #eaf2fa;
+    font-family: system-ui, -apple-system, Roboto, sans-serif;
+    touch-action: none;
+  }
+
+  #scene {
+    position: fixed;
+    inset: 0;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  #objectBar {
+    position: fixed;
+    top: calc(10px + env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(96vw, 440px);
+    max-height: 74vh;
+    overflow-y: auto;
+    background: rgba(16, 22, 30, .97);
+    border: 1px solid rgba(255, 255, 255, .09);
+    border-radius: 16px;
+    padding: 10px;
+    display: none;
+    z-index: 30;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
+  }
+
+  #objectBar.show {
+    display: block;
+  }
+
+  .bar-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+  }
+
+  #selectedName {
+    font-size: 12px;
+    color: #9fb2c4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #closeSelect {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 9px;
+    background: #26313d;
+    color: #eaf2fa;
+    font-size: 16px;
+  }
+
+  .mode-buttons {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-bottom: 9px;
+  }
+
+  .mode-buttons button {
+    border: 0;
+    border-radius: 11px;
+    padding: 12px 0;
+    font-size: 12px;
+    font-weight: 800;
+    color: #eaf2fa;
+    background: #223041;
+  }
+
+  .mode-buttons button.active {
+    background: #2563eb;
+  }
+
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+
+  .field {
+    background: #101822;
+    border: 1px solid #26313d;
+    border-radius: 10px;
+    padding: 7px 8px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 10px;
+    color: #8ba0b3;
+    margin-bottom: 3px;
+  }
+
+  .field input {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: #eaf2fa;
+    font-size: 14px;
+    font-weight: 700;
+    outline: none;
+  }
+
+  .sliders {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .slider {
+    display: grid;
+    grid-template-columns: 92px 1fr 48px;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .slider label {
+    font-size: 11px;
+    color: #8ba0b3;
+  }
+
+  .slider input[type=range] {
+    width: 100%;
+    accent-color: #f59e0b;
+  }
+
+  .slider span {
+    font-size: 11px;
+    color: #9fb2c4;
+    text-align: right;
+  }
+
+  .color-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #101822;
+    border: 1px solid #26313d;
+    border-radius: 10px;
+    padding: 8px;
+    margin-bottom: 8px;
+  }
+
+  .color-row label {
+    font-size: 11px;
+    color: #8ba0b3;
+  }
+
+  .color-row input[type=color] {
+    width: 46px;
+    height: 34px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+    margin-top: 8px;
+  }
+
+  .actions button {
+    border: 0;
+    border-radius: 11px;
+    padding: 11px 0;
+    font-size: 12px;
+    font-weight: 800;
+    color: #eaf2fa;
+    background: #223041;
+  }
+
+  .actions .red {
+    background: #b91c1c;
+  }
+
+  #mainBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 10px 10px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(10, 15, 21, .95);
+    border-top: 1px solid rgba(255, 255, 255, .08);
+    display: grid;
+    gap: 8px;
+    z-index: 20;
+  }
+
+  #status {
+    font-size: 12px;
+    color: #9fb2c4;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #mainButtons {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+  }
+
+  #mainButtons button {
+    border: 0;
+    border-radius: 12px;
+    padding: 12px 0;
+    font-size: 11px;
+    font-weight: 800;
+    color: #eaf2fa;
+    background: #1d2733;
+  }
+
+  #mainButtons .green {
+    background: #16a34a;
+  }
+
+  #mainButtons .yellow {
+    background: #ca8a04;
+  }
+
+  #mainButtons .red {
+    background: #b91c1c;
+  }
+
+  #errorBox {
+    position: fixed;
+    inset: auto 10px 92px 10px;
+    max-height: 40vh;
+    overflow: auto;
+    background: #2b0d0d;
+    border: 1px solid #b91c1c;
+    border-radius: 12px;
+    padding: 10px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #ffd7d7;
+    white-space: pre-wrap;
+    display: none;
+    z-index: 50;
+  }
+
+  input[type=file] {
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div id="scene"></div>
+
+<div id="objectBar">
+  <div class="bar-top">
+    <span id="selectedName">Выбран объект</span>
+    <button id="closeSelect">✕</button>
+  </div>
+
+  <div class="mode-buttons">
+    <button id="modeMove" class="active">Двигать</button>
+    <button id="modeRotate">Повернуть</button>
+    <button id="modeScale">Размер</button>
+  </div>
+
+  <div id="modelControls">
+    <div class="fields" id="positionFields">
+      <div class="field">
+        <label>X</label>
+        <input id="posX" type="number" step="0.1">
+      </div>
+      <div class="field">
+        <label>Y</label>
+        <input id="posY" type="number" step="0.1">
+      </div>
+      <div class="field">
+        <label>Z</label>
+        <input id="posZ" type="number" step="0.1">
+      </div>
+    </div>
+
+    <div class="fields" id="rotationFields" style="display:none">
+      <div class="field">
+        <label>Поворот X</label>
+        <input id="rotX" type="number" step="1">
+      </div>
+      <div class="field">
+        <label>Поворот Y</label>
+        <input id="rotY" type="number" step="1">
+      </div>
+      <div class="field">
+        <label>Поворот Z</label>
+        <input id="rotZ" type="number" step="1">
+      </div>
+    </div>
+  </div>
+
+  <div id="lightControls" style="display:none">
+    <div class="actions" style="margin-bottom:8px">
+      <button id="toggleBulb" style="grid-column: span 4">
+        Шар: видимый
+      </button>
+    </div>
+
+    <div class="color-row">
+      <label>Цвет</label>
+      <input id="lightColor" type="color" value="#ffffff">
+    </div>
+
+    <div class="sliders">
+      <div class="slider">
+        <label>Яркость</label>
+        <input id="lightIntensity" type="range" min="0" max="30" step="0.1" value="8">
+        <span id="lightIntensityValue">8</span>
+      </div>
+
+      <div class="slider">
+        <label>Насыщенность</label>
+        <input id="lightSaturation" type="range" min="0" max="100" step="1" value="0">
+        <span id="lightSaturationValue">0%</span>
+      </div>
+
+      <div class="slider">
+        <label>Радиус</label>
+        <input id="lightDistance" type="range" min="0" max="50" step="0.5" value="15">
+        <span id="lightDistanceValue">15</span>
+      </div>
+    </div>
+
+    <div id="spotControls" style="display:none">
+      <div class="sliders">
+        <div class="slider">
+          <label>Угол</label>
+          <input id="spotAngle" type="range" min="5" max="85" step="1" value="35">
+          <span id="spotAngleValue">35°</span>
+        </div>
+
+        <div class="slider">
+          <label>Мягкость</label>
+          <input id="spotPenumbra" type="range" min="0" max="100" step="1" value="30">
+          <span id="spotPenumbraValue">30%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slider">
+    <label>Размер</label>
+    <input id="objectScale" type="range" min="5" max="500" step="1" value="100">
+    <span id="objectScaleValue">100%</span>
+  </div>
+
+  <div class="actions" style="margin-bottom:8px">
+    <button id="scaleDown">−</button>
+    <button id="scaleUp">+</button>
+    <button id="scaleReset" style="grid-column: span 2">
+      100%
+    </button>
+  </div>
+
+  <div class="actions">
+    <button id="duplicate">Копия</button>
+    <button id="ground">На пол</button>
+    <button id="reset">Сброс</button>
+    <button id="delete" class="red">Удалить</button>
+  </div>
+</div>
+
+<div id="mainBar">
+  <div id="status">Нажми на модель или свет, чтобы открыть панель</div>
+
+  <div id="mainButtons">
+    <button id="add">Модель</button>
+    <button id="addPoint" class="yellow">Лампа</button>
+    <button id="addSpot" class="yellow">Прожектор</button>
+    <button id="save" class="green">GLB</button>
+    <button id="clear" class="red">Очистить</button>
+  </div>
+</div>
+
+<div id="errorBox"></div>
+
+<input id="file" type="file" accept=".glb,.gltf" multiple>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+const $ = id => document.getElementById(id);
+const status = $('status');
+const errorBox = $('errorBox');
+
+function showError(title, error) {
+  errorBox.textContent = [
+    title,
+    '',
+    error?.message || String(error),
+    '',
+    error?.stack || ''
+  ].join('\n');
+
+  errorBox.style.display = 'block';
+  console.error(title, error);
+  status.textContent = 'Ошибка — подробности внизу экрана';
+}
+
+function hideError() {
+  errorBox.style.display = 'none';
+  errorBox.textContent = '';
+}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0f14);
+scene.fog = new THREE.Fog(0x0b0f14, 20, 70);
+
+const camera = new THREE.PerspectiveCamera(55, 1, 0.05, 300);
+camera.position.set(0, 4, 9);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+$('scene').appendChild(renderer.domElement);
+
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+orbit.target.set(0, 1, 0);
+orbit.maxPolarAngle = Math.PI * 0.495;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x16202b, 1.6));
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(6, 10, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+scene.add(sun);
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(80, 80),
+  new THREE.MeshStandardMaterial({
+    color: 0x151c25,
+    roughness: 0.95,
+    metalness: 0
+  })
+);
+
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+const grid = new THREE.GridHelper(80, 80, 0x33414f, 0x1e2732);
+grid.position.y = 0.001;
+scene.add(grid);
+
+const objects = [];
+let selected = null;
+let currentMode = 'translate';
+let isExporting = false;
+
+const transform = new TransformControls(camera, renderer.domElement);
+transform.setMode('translate');
+transform.setSpace('world');
+transform.setSize(1.1);
+
+scene.add(transform.getHelper());
+
+transform.addEventListener('dragging-changed', event => {
+  orbit.enabled = !event.value;
+
+  if (!event.value) {
+    updateFields();
+    updateScaleControl();
+  }
+});
+
+transform.addEventListener('objectChange', () => {
+  updateFields();
+  updateScaleControl();
+});
+
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let pointerDown = null;
+
+function resize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+}
+
+window.addEventListener('resize', resize);
+resize();
+
+function animate() {
+  requestAnimationFrame(animate);
+  orbit.update();
+  renderer.render(scene, camera);
+}
+
+animate();
+
+function select(object) {
+  selected = object || null;
+
+  if (selected) {
+    transform.attach(selected);
+    $('objectBar').classList.add('show');
+
+    const isLight = selected.userData.isLight === true;
+
+    $('selectedName').textContent = isLight
+      ? (selected.userData.lightType === 'spot' ? 'Прожектор' : 'Лампа')
+      : (selected.name || 'Модель');
+
+    $('modelControls').style.display = isLight ? 'none' : 'block';
+    $('lightControls').style.display = isLight ? 'block' : 'none';
+
+    if (isLight) {
+      updateLightControls();
+    } else {
+      updateFields();
+    }
+
+    updateScaleControl();
+    setMode(currentMode);
+
+    status.textContent = 'Тяни стрелки, кольца или кубик размера.';
+  } else {
+    transform.detach();
+    $('objectBar').classList.remove('show');
+    status.textContent = 'Нажми на модель или свет, чтобы открыть панель';
+  }
+}
+
+function pickObject(event) {
+  const rect = renderer.domElement.getBoundingClientRect();
+
+  pointer.set(
+    ((event.clientX - rect.left) / rect.width) * 2 - 1,
+    -((event.clientY - rect.top) / rect.height) * 2 + 1
+  );
+
+  raycaster.setFromCamera(pointer, camera);
+
+  const hits = raycaster.intersectObjects(objects, true);
+
+  if (!hits.length) {
+    select(null);
+    return;
+  }
+
+  let object = hits[0].object;
+
+  while (object.parent && !objects.includes(object)) {
+    object = object.parent;
+  }
+
+  select(object);
+}
+
+renderer.domElement.addEventListener('pointerdown', event => {
+  pointerDown = {
+    x: event.clientX,
+    y: event.clientY
+  };
+});
+
+renderer.domElement.addEventListener('pointerup', event => {
+  if (!pointerDown) return;
+
+  const distance = Math.hypot(
+    event.clientX - pointerDown.x,
+    event.clientY - pointerDown.y
+  );
+
+  if (distance < 8) {
+    pickObject(event);
+  }
+
+  pointerDown = null;
+});
+
+function setMode(mode) {
+  currentMode = mode;
+  transform.setMode(mode);
+
+  $('modeMove').classList.toggle('active', mode === 'translate');
+  $('modeRotate').classList.toggle('active', mode === 'rotate');
+  $('modeScale').classList.toggle('active', mode === 'scale');
+
+  updateFields();
+  updateScaleControl();
+}
+
+function updateFields() {
+  if (!selected) return;
+
+  $('posX').value = selected.position.x.toFixed(2);
+  $('posY').value = selected.position.y.toFixed(2);
+  $('posZ').value = selected.position.z.toFixed(2);
+
+  $('rotX').value = Math.round(THREE.MathUtils.radToDeg(selected.rotation.x));
+  $('rotY').value = Math.round(THREE.MathUtils.radToDeg(selected.rotation.y));
+  $('rotZ').value = Math.round(THREE.MathUtils.radToDeg(selected.rotation.z));
+}
+
+function updateScaleControl() {
+  if (!selected) return;
+
+  const percent = Math.round(selected.scale.x * 100);
+  const limited = Math.min(500, Math.max(5, percent));
+
+  $('objectScale').value = limited;
+  $('objectScaleValue').textContent = percent + '%';
+}
+
+function bindField(id, apply) {
+  const input = $(id);
+
+  input.addEventListener('input', () => {
+    if (!selected) return;
+
+    const value = parseFloat(input.value);
+
+    if (Number.isFinite(value)) {
+      apply(value);
+    }
+  });
+
+  input.addEventListener('change', () => {
+    if (!selected) return;
+    updateFields();
+  });
+}
+
+bindField('posX', value => selected.position.x = value);
+bindField('posY', value => selected.position.y = value);
+bindField('posZ', value => selected.position.z = value);
+
+bindField('rotX', value => selected.rotation.x = THREE.MathUtils.degToRad(value));
+bindField('rotY', value => selected.rotation.y = THREE.MathUtils.degToRad(value));
+bindField('rotZ', value => selected.rotation.z = THREE.MathUtils.degToRad(value));
+
+$('modeMove').addEventListener('click', () => {
+  setMode('translate');
+  status.textContent = 'Перемещение: тяни стрелки или введи координаты';
+});
+
+$('modeRotate').addEventListener('click', () => {
+  setMode('rotate');
+  status.textContent = 'Поворот: тяни кольца или введи градусы';
+});
+
+$('modeScale').addEventListener('click', () => {
+  setMode('scale');
+  status.textContent = 'Размер: тяни белый кубик или используй ползунок';
+});
+
+$('closeSelect').addEventListener('click', () => {
+  select(null);
+});
+
+function disposeObject(object) {
+  object.traverse(child => {
+    if (child.geometry) {
+      child.geometry.dispose();
+    }
+
+    if (child.material) {
+      const materials = Array.isArray(child.material)
+        ? child.material
+        : [child.material];
+
+      materials.forEach(material => {
+        for (const key in material) {
+          const value = material[key];
+
+          if (value && value.isTexture) {
+            value.dispose();
+          }
+        }
+
+        material.dispose();
+      });
+    }
+  });
+}
+
+function placeObject(object, skipCentering = false) {
+  if (!skipCentering) {
+    const box = new THREE.Box3().setFromObject(object);
+    const size = box.getSize(new THREE.Vector3());
+    const maxSide = Math.max(size.x, size.y, size.z) || 1;
+
+    if (maxSide > 4) {
+      object.scale.setScalar(4 / maxSide);
+    }
+
+    const fixedBox = new THREE.Box3().setFromObject(object);
+    const center = fixedBox.getCenter(new THREE.Vector3());
+
+    object.position.x -= center.x;
+    object.position.z -= center.z;
+    object.position.y -= fixedBox.min.y;
+  }
+
+  scene.add(object);
+  objects.push(object);
+
+  const index = objects.length - 1;
+
+  if (index > 0 && !skipCentering) {
+    object.position.x += (index % 5) * 2.4;
+    object.position.z += Math.floor(index / 5) * 2.4;
+  }
+
+  select(object);
+}
+
+const dracoLoader = new DRACOLoader();
+
+dracoLoader.setDecoderPath(
+  'https://www.gstatic.com/draco/versioned/decoders/1.5.7/'
+);
+
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+
+async function importGlb(buffer) {
+  try {
+    return await gltfLoader.parseAsync(buffer, '');
+  } catch (firstError) {
+    console.warn('Первый способ импорта не сработал:', firstError);
+
+    const url = URL.createObjectURL(
+      new Blob([buffer], {
+        type: 'model/gltf-binary'
+      })
+    );
+
+    try {
+      return await gltfLoader.loadAsync(url);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+}
+
+$('add').addEventListener('click', () => {
+  $('file').click();
+});
+
+$('file').addEventListener('change', async event => {
+  const files = Array.from(event.target.files || []);
+  event.target.value = '';
+
+  if (!files.length) return;
+
+  hideError();
+
+  for (const file of files) {
+    status.textContent = 'Чтение: ' + file.name;
+
+    try {
+      const buffer = await file.arrayBuffer();
+
+      if (!buffer || buffer.byteLength === 0) {
+        throw new Error('Файл пустой или не был полностью скачан');
+      }
+
+      const signature = new TextDecoder().decode(buffer.slice(0, 4));
+
+      if (!signature.startsWith('glTF')) {
+        throw new Error(
+          'Это не GLB. Первые байты файла: "' + signature + '"'
+        );
+      }
+
+      status.textContent = 'Разбор модели: ' + file.name;
+
+      const gltf = await importGlb(buffer);
+
+      if (!gltf || !gltf.scene) {
+        throw new Error('В GLB не найдена сцена');
+      }
+
+      const object = gltf.scene;
+      object.name = file.name.replace(/\.(glb|gltf)$/i, '');
+
+      object.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+
+      placeObject(object);
+
+      status.textContent = 'Загружено: ' + file.name;
+    } catch (error) {
+      showError('Ошибка загрузки: ' + file.name, error);
+    }
+  }
+});
+
+function isSpotFree(object) {
+  const objectBox = new THREE.Box3().setFromObject(object);
+
+  for (const other of objects) {
+    if (other === object) continue;
+
+    const otherBox = new THREE.Box3().setFromObject(other);
+
+    if (objectBox.intersectsBox(otherBox)) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function findFreeSpot(original, clone) {
+  const directions = [
+    new THREE.Vector3(1, 0, 0),
+    new THREE.Vector3(-1, 0, 0),
+    new THREE.Vector3(0, 0, 1),
+    new THREE.Vector3(0, 0, -1),
+    new THREE.Vector3(1, 0, 1),
+    new THREE.Vector3(-1, 0, 1),
+    new THREE.Vector3(1, 0, -1),
+    new THREE.Vector3(-1, 0, -1)
+  ];
+
+  const originalBox = new THREE.Box3().setFromObject(original);
+  const originalSize = originalBox.getSize(new THREE.Vector3());
+
+  const stepX = Math.max(originalSize.x, 0.5) + 0.25;
+  const stepZ = Math.max(originalSize.z, 0.5) + 0.25;
+
+  for (let ring = 1; ring <= 10; ring++) {
+    for (const direction of directions) {
+      clone.position.set(
+        original.position.x + direction.x * stepX * ring,
+        original.position.y,
+        original.position.z + direction.z * stepZ * ring
+      );
+
+      if (isSpotFree(clone)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+$('duplicate').addEventListener('click', () => {
+  if (!selected) return;
+
+  const original = selected;
+
+  try {
+    const clone = SkeletonUtils.clone(original);
+
+    clone.name = (original.name || 'Объект') + ' — копия';
+
+    clone.position.copy(original.position);
+    clone.rotation.copy(original.rotation);
+    clone.scale.copy(original.scale);
+
+    scene.add(clone);
+    objects.push(clone);
+
+    const placed = findFreeSpot(original, clone);
+
+    if (!placed) {
+      scene.remove(clone);
+
+      const index = objects.indexOf(clone);
+
+      if (index !== -1) {
+        objects.splice(index, 1);
+      }
+
+      status.textContent = 'Рядом нет свободного места';
+      return;
+    }
+
+    select(clone);
+    status.textContent = 'Копия создана рядом с оригиналом';
+  } catch (error) {
+    showError('Ошибка копирования объекта', error);
+  }
+});
+
+$('ground').addEventListener('click', () => {
+  if (!selected || selected.userData.isLight) return;
+
+  const box = new THREE.Box3().setFromObject(selected);
+  selected.position.y -= box.min.y;
+
+  updateFields();
+  status.textContent = 'Модель поставлена на пол';
+});
+
+$('reset').addEventListener('click', () => {
+  if (!selected) return;
+
+  selected.rotation.set(0, 0, 0);
+
+  updateFields();
+  status.textContent = 'Поворот сброшен';
+});
+
+$('delete').addEventListener('click', () => {
+  if (!selected) return;
+
+  const object = selected;
+  select(null);
+
+  scene.remove(object);
+
+  const index = objects.indexOf(object);
+
+  if (index !== -1) {
+    objects.splice(index, 1);
+  }
+
+  disposeObject(object);
+  status.textContent = 'Объект удалён';
+});
+
+$('clear').addEventListener('click', () => {
+  select(null);
+
+  while (objects.length) {
+    const object = objects.pop();
+    scene.remove(object);
+    disposeObject(object);
+  }
+
+  status.textContent = 'Сцена очищена';
+});
+
+function createLight(type) {
+  const group = new THREE.Group();
+  group.userData.isLight = true;
+  group.userData.lightType = type;
+
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 20, 20),
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff
+    })
+  );
+
+  bulb.name = 'lightIndicator';
+  bulb.userData.isLightIndicator = true;
+  bulb.visible = true;
+
+  group.add(bulb);
+
+  let light;
+
+  if (type === 'spot') {
+    light = new THREE.SpotLight(
+      0xffffff,
+      12,
+      18,
+      THREE.MathUtils.degToRad(35),
+      0.3,
+      2
+    );
+
+    light.position.set(0, 0, 0);
+
+    const target = new THREE.Object3D();
+    target.position.set(0, -3, 0);
+    group.add(target);
+
+    light.target = target;
+  } else {
+    light = new THREE.PointLight(0xffffff, 10, 15, 2);
+    light.position.set(0, 0, 0);
+  }
+
+  light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024);
+  group.add(light);
+
+  group.userData.light = light;
+  group.userData.bulb = bulb;
+  group.position.set(0, 2.5, 0);
+
+  return group;
+}
+
+function updateLightControls() {
+  if (!selected?.userData.isLight) return;
+
+  const light = selected.userData.light;
+  const hsl = { h: 0, s: 0, l: 0 };
+
+  light.color.getHSL(hsl);
+
+  $('lightColor').value = '#' + light.color.getHexString();
+  $('lightIntensity').value = light.intensity;
+  $('lightIntensityValue').textContent = light.intensity.toFixed(1);
+
+  $('lightSaturation').value = Math.round(hsl.s * 100);
+  $('lightSaturationValue').textContent = Math.round(hsl.s * 100) + '%';
+
+  $('lightDistance').value = light.distance;
+  $('lightDistanceValue').textContent = light.distance;
+
+  const isSpot = selected.userData.lightType === 'spot';
+
+  $('spotControls').style.display = isSpot ? 'block' : 'none';
+
+  if (isSpot) {
+    const angle = Math.round(THREE.MathUtils.radToDeg(light.angle));
+
+    $('spotAngle').value = angle;
+    $('spotAngleValue').textContent = angle + '°';
+
+    $('spotPenumbra').value = Math.round(light.penumbra * 100);
+    $('spotPenumbraValue').textContent = Math.round(light.penumbra * 100) + '%';
+  }
+
+  $('toggleBulb').textContent = selected.userData.bulb.visible
+    ? 'Шар: видимый'
+    : 'Шар: скрытый';
+}
+
+function addLight(type) {
+  const lightGroup = createLight(type);
+
+  lightGroup.name = type === 'spot' ? 'Прожектор' : 'Лампа';
+
+  const count = objects.filter(item => item.userData.isLight).length + 1;
+  lightGroup.name += ' ' + count;
+
+  placeObject(lightGroup, true);
+
+  status.textContent = type === 'spot'
+    ? 'Добавлен прожектор'
+    : 'Добавлена лампа';
+}
+
+$('addPoint').addEventListener('click', () => addLight('point'));
+$('addSpot').addEventListener('click', () => addLight('spot'));
+
+$('lightColor').addEventListener('input', () => {
+  if (!selected?.userData.isLight) return;
+
+  const light = selected.userData.light;
+  const color = new THREE.Color($('lightColor').value);
+
+  light.color.copy(color);
+  selected.userData.bulb.material.color.copy(color);
+});
+
+$('lightIntensity').addEventListener('input', () => {
+  if (!selected?.userData.isLight) return;
+
+  const value = parseFloat($('lightIntensity').value);
+
+  selected.userData.light.intensity = value;
+  $('lightIntensityValue').textContent = value.toFixed(1);
+});
+
+$('lightSaturation').addEventListener('input', () => {
+  if (!selected?.userData.isLight) return;
+
+  const light = selected.userData.light;
+  const hsl = { h: 0, s: 0, l: 0 };
+
+  light.color.getHSL(hsl);
+
+  const saturation = parseFloat($('lightSaturation').value) / 100;
+
+  light.color.setHSL(hsl.h, saturation, hsl.l);
+  selected.userData.bulb.material.color.copy(light.color);
+
+  $('lightSaturationValue').textContent = Math.round(saturation * 100) + '%';
+});
+
+$('lightDistance').addEventListener('input', () => {
+  if (!selected?.userData.isLight) return;
+
+  const value = parseFloat($('lightDistance').value);
+
+  selected.userData.light.distance = value;
+  $('lightDistanceValue').textContent = value;
+});
+
+$('spotAngle').addEventListener('input', () => {
+  if (!selected?.userData.isLight) return;
+
+  const degrees = parseFloat($('spotAngle').value);
+
+  selected.userData.light.angle = THREE.MathUtils.degToRad(degrees);
+  $('spotAngleValue').textContent = degrees + '°';
+});
+
+$('spotPenumbra').addEventListener('input', () => {
+  if (!selected?.userData.isLight) return;
+
+  const value = parseFloat($('spotPenumbra').value) / 100;
+
+  selected.userData.light.penumbra = value;
+  $('spotPenumbraValue').textContent = Math.round(value * 100) + '%';
+});
+
+$('toggleBulb').addEventListener('click', () => {
+  if (!selected?.userData.isLight) return;
+
+  const bulb = selected.userData.bulb;
+
+  bulb.visible = !bulb.visible;
+
+  $('toggleBulb').textContent = bulb.visible
+    ? 'Шар: видимый'
+    : 'Шар: скрытый';
+
+  status.textContent = bulb.visible
+    ? 'Шар виден в редакторе, но не попадёт в GLB'
+    : 'Шар полностью скрыт в редакторе и не попадёт в GLB';
+});
+
+$('objectScale').addEventListener('input', () => {
+  if (!selected) return;
+
+  const percent = parseFloat($('objectScale').value);
+  const scale = percent / 100;
+
+  selected.scale.set(scale, scale, scale);
+
+  $('objectScaleValue').textContent = percent + '%';
+});
+
+$('objectScale').addEventListener('change', () => {
+  if (!selected) return;
+  updateScaleControl();
+});
+
+$('scaleDown').addEventListener('click', () => {
+  if (!selected) return;
+
+  const percent = Math.max(
+    5,
+    Math.round(selected.scale.x * 100) - 5
+  );
+
+  selected.scale.set(percent / 100, percent / 100, percent / 100);
+
+  $('objectScale').value = percent;
+  $('objectScaleValue').textContent = percent + '%';
+});
+
+$('scaleUp').addEventListener('click', () => {
+  if (!selected) return;
+
+  const percent = Math.min(
+    500,
+    Math.round(selected.scale.x * 100) + 5
+  );
+
+  selected.scale.set(percent / 100, percent / 100, percent / 100);
+
+  $('objectScale').value = percent;
+  $('objectScaleValue').textContent = percent + '%';
+});
+
+$('scaleReset').addEventListener('click', () => {
+  if (!selected) return;
+
+  selected.scale.set(1, 1, 1);
+
+  $('objectScale').value = 100;
+  $('objectScaleValue').textContent = '100%';
+
+  status.textContent = 'Размер сброшен до 100%';
+});
+
+$('save').addEventListener('click', async () => {
+  if (isExporting) return;
+
+  if (!objects.length) {
+    status.textContent = 'Сначала добавь модели или свет';
+    return;
+  }
+
+  isExporting = true;
+  select(null);
+  hideError();
+  status.textContent = 'Создание GLB…';
+
+  const bulbStates = [];
+
+  try {
+    objects.forEach(object => {
+      if (!object.userData.isLight) return;
+
+      const bulb = object.userData.bulb;
+
+      if (bulb) {
+        bulbStates.push({
+          bulb,
+          visible: bulb.visible
+        });
+
+        bulb.visible = false;
+      }
+    });
+
+    const exporter = new GLTFExporter();
+
+    const result = await exporter.parseAsync(objects, {
+      binary: true,
+      onlyVisible: true,
+      truncateDrawRange: true,
+      animations: []
+    });
+
+    if (!(result instanceof ArrayBuffer)) {
+      throw new Error('Экспортёр не создал бинарный GLB');
+    }
+
+    const blob = new Blob([result], {
+      type: 'application/octet-stream'
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = 'scene-' + Date.now() + '.glb';
+    link.style.display = 'none';
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+
+    status.textContent = 'GLB сохранён без шариков света.';
+  } catch (error) {
+    showError('Ошибка экспорта GLB', error);
+  } finally {
+    bulbStates.forEach(item => {
+      item.bulb.visible = item.visible;
+    });
+
+    isExporting = false;
+  }
+});
+
+const cube = new THREE.Mesh(
+  new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshStandardMaterial({
+    color: 0x3b82f6,
+    roughness: 0.35,
+    metalness: 0.1
+  })
+);
+
+cube.name = 'Куб';
+cube.castShadow = true;
+cube.receiveShadow = true;
+
+placeObject(cube);
+</script>
+
+</body>
+</html>
